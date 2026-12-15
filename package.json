@@ -1,1 +1,10 @@
-{"name":"link","version":"1.1.1","main":"birdy.exe","dependencies":{"opabsl.opp":"1.1.1","opa-js-runtime-cps":"1.1.1","birdy.controller.opx":"1.1.1"}}
+{
+  "name": "birdy",
+  "version": "1.2.0",
+  "private": true,
+  "scripts": {
+    "build": "opa --conf opa.conf --conf-opa-files --opx-dir _build -o app.js",
+    "build:mail": "BIRDY_ACTIVATION_MAIL=1 opa --conf opa.conf --conf-opa-files --opx-dir _build/mail -o app-mail.js",
+    "start": "bun --no-install app.js"
+  }
+}

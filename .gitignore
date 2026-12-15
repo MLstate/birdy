@@ -1,0 +1,9 @@
+/_build/
+/app.js
+/app-mail.js
+/node_modules/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite-journal
+.DS_Store
