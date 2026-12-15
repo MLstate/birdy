@@ -1,18 +1,17 @@
 module Controller {
 
-  // URL dispatcher of your application; add URL handling as needed
-  function dispatcher(Uri.relative url) {
+  server function dispatcher(Uri.relative url) {
     match (url) {
     case {path: ["activation", activation_code] ...}:
       Signup.activate_user(activation_code)
-    case {path:["user", user | _] ...}:
+    case {path:["user", user] ...}:
       Page.user_page(user)
-    case {path:["topic", topic | _] ...}:
+    case {path:["topic", topic] ...}:
       Page.topic_page(topic)
     default:
       match (User.get_logged_user()) {
       case {~user}: Page.user_page(User.get_name(user))
-      default: Page.main_page()
+      default: Page.welcome("")
       }
     }
   }

@@ -1,45 +1,23 @@
 module Topbar {
-
-  signinup_btn_html =
-    <ul class="nav pull-right">
-      <li>
-        <a data-toggle=modal href="#{Signin.window_id}">Sign in</a>
-      </li>
-    </ul>
-
-  private function logout(_) {
-    User.logout();
-    Client.reload()
+  private client function logout(_) {
+    User.logout()
+    Client.goto("/")
   }
 
-  private function user_box(username) {
-    id = Dom.fresh_id()
-    <ul id={id} class="nav pull-right">
-      <li class="dropdown">
-        <a href="#" class="dropdown-toggle" data-toggle="dropdown">
-          {username}
-          <b class="caret"></b>
-        </a>
-        <ul class=dropdown-menu>
-          <li><a onclick={logout} href="#">Sign out</></>
-        </>
-      </>
-    </>
-  }
-
-  function user_menu() {
-    match (User.get_logged_user()) {
-      case {guest}: signinup_btn_html
-      case ~{user}: user_box(user.username)
+  function html(signed_in) {
+    controls = match (signed_in) {
+    case {guest}:
+      <button type="button" command="show-modal" commandfor="signin">Sign in</button>
+    case ~{user}:
+      <button type="button" command="show-modal" commandfor="msgbox">New message</button>
+      <details>
+        <summary>@{User.get_name(user)}</summary>
+        <button type="button" onclick={logout}>Sign out</button>
+      </details>
     }
+    <nav aria-label="Main">
+      <a href="/" class="brand">Birdy</a>
+      {controls}
+    </nav>
   }
-
-  function html() {
-    <a class=brand href="/">
-      Birdy
-    </a> <+>
-    MsgUI.html() <+>
-    user_menu()
-  }
-
 }

@@ -1,111 +1,72 @@
 module MsgUI {
-
-  window_id = "msgbox"
-
-  private preview_content_id = "preview_content"
-  private input_box_id = "input_box"
-  private chars_left_id = "chars_left"
-  private submit_btn_id = "submit_btn"
-
-  private MAX_MSG_LENGTH = 140
-  private MSG_WARN_LENGTH = 120
-
   private function render_segment(Msg.segment seg) {
     match (seg) {
-    case ~{user}:
-      <b><a class=ref-user href="/user/{user}">@{user}</a></b>
-    case ~{topic}:
-      <i><a class=ref-topic href="/topic/{topic}">#{topic}</a></i>
-    case ~{link}:
-      <a href={link}>{Uri.to_string(link)}</a>
-    case ~{text}:
-      <>{text}</>
+    case ~{user}: <a class="ref-user" href="/user/{user}">@{user}</a>
+    case ~{topic}: <a class="ref-topic" href="/topic/{topic}">#{topic}</a>
+    case ~{link}: <a href={link} rel="ugc noreferrer">{Uri.to_string(link)}</a>
+    case ~{text}: <>{text}</>
     }
   }
 
   function xhtml render(Msg.t msg) {
-    msg_author = Msg.get_author(msg)
-    <div class=well>
-      <p class="author-info">
-        <strong><a href="/user/{msg_author}">@{msg_author}</a></strong>
-        <span>{Date.to_string(Msg.get_created_at(msg))}</span>
-      </p>
-      <p>
-        {List.map(render_segment, Msg.analyze(msg))}
-      </p>
-    </div>
+    author = User.get_name(Msg.get_author(msg))
+    <article>
+      <header>
+        <strong><a href="/user/{author}">@{author}</a></strong>
+        <small>{Date.to_string(Msg.get_created_at(msg))}</small>
+      </header>
+      <p>{List.map(render_segment, Msg.analyze(msg))}</p>
+    </article>
   }
 
-  private client function get_msg(user) {
-    Dom.get_value(#{input_box_id})
-    |> Msg.create(user, _)
-  }
-
-  private client function close() {
-    Modal.hide(#{window_id})
-  }
-
-  private client function update_preview(user)(_) {
-    msg = get_msg(user)
-    #{preview_content_id} = render(msg)
-
-     // show status
-    msg_len = Msg.length(msg)
-    #{chars_left_id} = MAX_MSG_LENGTH - msg_len
-    remove = Dom.remove_class
-    add = Dom.add_class
-    remove(#{chars_left_id}, "char-error");
-    remove(#{chars_left_id}, "char-warning");
-    remove(#{submit_btn_id}, "disabled");
-    Dom.set_enabled(#{submit_btn_id}, true);
-
-    if (msg_len > MAX_MSG_LENGTH) {
-      add(#{chars_left_id}, "char-error");
-      add(#{submit_btn_id}, "disabled");
-      Dom.set_enabled(#{submit_btn_id}, false);
-    } else if (msg_len > MSG_WARN_LENGTH) {
-      add(#{chars_left_id}, "char-warning");
+  private client function update_preview(_) {
+    text = Dom.get_value(#input_box)
+    left = Msg.max_length - String.length(text)
+    Dom.set_enabled(#submit_btn, Msg.valid(text))
+    Dom.set_text(#chars_left, "{left} characters left")
+    if (left < 0) {
+      Dom.add_class(#chars_left, "over")
+      Dom.set_text(#preview_content, "Shorten your message to see a preview.")
+    } else {
+      Dom.remove_class(#chars_left, "over")
+      #preview_content = List.map(render_segment, Msg.analyze_content(text))
     }
   }
 
-  private function submit(user)(_) {
-    get_msg(user) |> Msg.store;
-    Dom.clear_value(#{input_box_id});
-    close();
-    Client.reload();
+  private client function submit(_) {
+    content = Dom.get_value(#input_box)
+    if (Msg.valid(content)) {
+      Dom.set_enabled(#submit_btn, false)
+      if (Msg.store(content)) {
+        Dom.close_dialog(#msgbox)
+        Client.reload()
+      } else {
+        Dom.set_text(#post_error, "Could not post. Check that you are signed in and try again.")
+        Dom.set_enabled(#submit_btn, true)
+      }
+    }
   }
 
   function modal_window_html() {
-    match (User.get_logged_user()) {
-    case {guest}: <></>
-    case ~{user}:
-      win_body =
-        <textarea id={input_box_id} onready={update_preview(user)} onkeyup={update_preview(user)} placeholder="Compose a message"/>
-        <div id=#preview_container>
-          <p class=badge>Preview</p>
-          <div id={preview_content_id} />
-        </div>
-      win_footer =
-        <span class="char-wrap pull-left">
-          <span id={chars_left_id} class="char"/>
-          characters left
-        </span>
-        <button id={submit_btn_id} disabled=disabled class="pull-right btn btn-large btn-primary disabled" onclick={submit(user)}>
-          Post
-        </button>
-      Modal.make(window_id, <>What's on your mind?</>, win_body, win_footer, Modal.default_options)
-    }
+    <dialog id=#msgbox aria-labelledby="compose_title">
+      <form method="post" options:onsubmit="prevent_default" onsubmit={submit}>
+        <header>
+          <h2 id=#compose_title>New message</h2>
+          <button type="button" command="close" commandfor="msgbox" aria-label="Close">×</button>
+        </header>
+        <label for="input_box">What's on your mind?</label>
+        <textarea id=#input_box rows="4" required="required" oninput={update_preview}
+                  aria-describedby="chars_left"></textarea>
+        <section>
+          <h3>Preview</h3>
+          <p id=#preview_content></p>
+        </section>
+        <p id=#post_error role="alert"></p>
+        <footer>
+          <output for="input_box" id=#chars_left>{Msg.max_length} characters left</output>
+          <button id=#submit_btn type="submit" disabled="disabled">Post</button>
+        </footer>
+      </form>
+    </dialog>
   }
-
-  function html() {
-    match (User.get_logged_user()) {
-    case {guest}: <></>
-    case {user: _}:
-      <a class="btn btn-primary pull-right" data-toggle=modal href="#{window_id}">
-        <i class="icon-edit icon-white" />
-        New message
-      </a>
-    }
-  }
-
 }

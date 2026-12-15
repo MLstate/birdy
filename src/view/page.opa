@@ -1,106 +1,72 @@
 module Page {
-
-  function alert(message, cl) {
-    <div class="alert alert-{cl}">
-      <button type="button" class="close" data-dismiss="alert">×</button>
-      {message}
-    </div>
-  }
-
-  function page_template(title, content, notice) {
-    html =
-      <div class="navbar navbar-fixed-top">
-        <div class=navbar-inner>
-          <div class=container>
-            {Topbar.html()}
-          </div>
-        </div>
-      </div>
-      <div id=#main>
-        <span id=#notice class=container>{notice}</span>
+  private server function page_template(title, content, message) {
+    signed_in = User.get_logged_user()
+    dialogs = match (signed_in) {
+    case {guest}: Signin.modal_window_html() <+> Signup.modal_window_html()
+    case {user: _}: MsgUI.modal_window_html()
+    }
+    head = <meta name="viewport" content="width=device-width, initial-scale=1"/>
+    body =
+      <header>{Topbar.html(signed_in)}</header>
+      <main>
+        <p id=#notice role="status">{message}</p>
         {content}
-        {MsgUI.modal_window_html()}
-        {Signin.modal_window_html()}
-        {Signup.modal_window_html()}
-      </div>
-    Resource.page(title, html)
+      </main>
+      <>{dialogs}</>
+    Resource.full_page(title, body, head, {success}, [])
   }
 
-  main_page_content =
-    <div class=hero-unit>
-        <h1>Birdy</h1>
-        <h2>Micro-blogging platform.<br/>
-          Built with <a href="http://opalang.org">Opa.</a>
-        </h2>
-        <p>{Signup.signup_btn_html}</p>
-    </div>
-
-  function main_page() {
-    page_template("Birdy", main_page_content, <></>)
-  }
-
-  private function msgs_page(msgs, title, header, follow, unfollow, isFollowing) {
-    recursive function do_follow(_) {
-      _ = follow();
-      #follow_btn = follow_btn();
-    }
-    and function do_unfollow(_) {
-      _ = unfollow();
-      #follow_btn = follow_btn();
-    }
-    and function follow_btn() {
-      match (isFollowing()) {
-      case {unapplicable}: <></>
-      case {following}: <a class="btn" onclick={do_unfollow}>Unfollow</a>
-      case {not_following}: <a class="btn btn-primary" onclick={do_follow}><i class="icon icon-white icon-plus"/> Follow</a>
-      }
-    }
-    msgs_iter = DbSet.iterator(msgs)
-    msgs_html = Iter.map(MsgUI.render, msgs_iter)
+  server function welcome(message) {
     content =
-      <div class=container>
-        <div class=user-info>
-          {header}
-          <div id=#follow_btn>{follow_btn()}</div>
-        </div>
-        {if (isFollowing() == {unapplicable} && Iter.is_empty(msgs_iter)) {
-          <div class="well">
-            <p>You don't have any messages yet. <a data-toggle=modal href="#{MsgUI.window_id}">Compose a new message</a>.</p>
-          </div>
-         } else <></>}
-        <div id=#msgs>
-         {msgs_html}
-        </div>
-      </div>
-    page_template(title, content, <></>)
+      <section class="welcome">
+        <h1>Birdy</h1>
+        <p>Microblogging in 140 characters.<br/>Built with <a href="https://opalang.org/">Opa</a>.</p>
+        <button type="button" command="show-modal" commandfor="signup">Sign up</button>
+      </section>
+    page_template("Birdy", content, message)
   }
 
-  function topic_page(topic_name) {
-    topic = Topic.create(topic_name)
-    msgs = Msg.msgs_for_topic(topic)
-    title = "#{topic}"
-    header = <h3>{title}</h3>
-    function follow() { User.follow_topic(topic) }
-    function unfollow() { User.unfollow_topic(topic) }
-    function isFollowing() { User.isFollowing_topic(topic) }
-    msgs_page(msgs, title, header, follow, unfollow, isFollowing)
+  private function follow_button(target, following) {
+    label = if (following) "Unfollow" else "Follow"
+    <button id=#follow_action type="button" onclick={toggle(target, not(following), _)}>{label}</button>
   }
 
-  function user_page(username) {
-    match (User.with_username(username)) {
-    case {some: user}:
-      msgs = Msg.msgs_for_user(user)
-      title = "@{username}"
-      header = <h3>{title}</h3>
-      function follow() { User.follow_user(user) }
-      function unfollow() { User.unfollow_user(user) }
-      function isFollowing() { User.isFollowing_user(user) }
-      msgs_page(msgs, title, header, follow, unfollow, isFollowing)
-    case {none}:
-      page_template("Unknown user: {username}", <></>,
-        alert("User {username} does not exist", "error")
-      )
+  private client function toggle(target, desired, _) {
+    Dom.set_enabled(#follow_action, false)
+    if (User.set_following(target, desired)) {
+      #follow_btn = follow_button(target, desired)
+    } else {
+      Dom.set_enabled(#follow_action, true)
+      Dom.set_text(#notice, "Could not update your follows. Please sign in again.")
     }
   }
 
+  private server function msgs_page(msgs, title, target) {
+    action = match (User.follow_state(target)) {
+    case {none}: <></>
+    case {some: following}: follow_button(target, following)
+    }
+    messages = DbSet.iterator(msgs)
+    content =
+      <header class="user-info">
+        <h1>{title}</h1>
+        <div id=#follow_btn>{action}</div>
+      </header>
+      <div id=#msgs>
+        {if (Iter.is_empty(messages)) <p class="empty">No messages yet.</p>
+         else <>{Iter.map(MsgUI.render, messages)}</>}
+      </div>
+    page_template("{title} · Birdy", content, "")
+  }
+
+  server function topic_page(topic) {
+    msgs_page(Msg.msgs_for_topic(Topic.create(topic)), "#{topic}", ~{topic})
+  }
+
+  server function user_page(username) {
+    match (User.with_username(username)) {
+    case {some: user}: msgs_page(Msg.msgs_for_user(user), "@{username}", {author: username})
+    case {none}: page_template("Unknown user · Birdy", <p>No user named @{username}.</p>, "")
+    }
+  }
 }
