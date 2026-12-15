@@ -1,6 +1,6 @@
 abstract type User.name = string
 
-abstract type User.status = {active} or {string activation_code}
+abstract type User.status = {active} or {string activation_code, Date.date expires}
 
 abstract type User.info =
   { Email.email email,
@@ -43,17 +43,17 @@ module User {
       to: [email],
       subject: "Welcome to Birdy"
     }
-    url = "{Data.main_url}/activation/{code}"
+    url = "{Data.main_url}/activation/{username}#{code}"
     content =
       <p>Hello {username}!</p>
-      <p><a href="{url}">Activate your Birdy account</a> to start messaging.</p>
+      <p><a href="{url}">Activate your Birdy account</a> to start messaging. This link expires in 24 hours.</p>
     SmtpClient.try_send_async(mail, {html: content}, SmtpClient.default_options, function(_) { void })
   }
 
   private server function create(username, email, passwd) {
     #<Ifstatic:BIRDY_ACTIVATION_MAIL>
     code = Binary.to_hex(Crypto.random(32))
-    status = {activation_code: Crypto.Hash.sha256_hex(code)}
+    status = {activation_code: Crypto.Hash.sha256_hex(code), expires: Date.advance(Date.now(), Duration.h(24))}
     #<Else>
     status = {active}
     #<End>
@@ -83,25 +83,29 @@ module User {
     }
   }
 
-  server function bool activate_account(string code) {
-    activation_code = Crypto.Hash.sha256_hex(code)
-    match (/birdy/users[status == ~{activation_code}; limit 1] |> DbSet.iterator |> Iter.to_list) {
-    case [user]:
-      /birdy/users[{username: user.username}]/status <- {active}
-      true
+  #<Ifstatic:BIRDY_ACTIVATION_MAIL>
+  exposed server function bool activate_account(string username, string code) {
+    if (not(valid_name(username)) || String.length(code) != 64) false
+    else match (?/birdy/users[~{username}]/status) {
+    case {some: ~{activation_code, expires}}:
+      if (expires > Date.now() && activation_code == Crypto.Hash.sha256_hex(code)) {
+        /birdy/users[~{username}]/status <- {active}
+        true
+      } else false
     default: false
     }
   }
+  #<End>
 
   exposed server function outcome(void, string) login(string username, string password) {
     denied = {failure: "Incorrect username or password."}
     if (not(valid_name(username)) || String.length(password) > 128) denied
-    else match (?/birdy/users[~{username}]) {
+    else match (?/birdy/users[~{username}].{passwd, status}) {
     case {none}: denied
     case {some: user}:
       if (Crypto.Password.verify(password, user.passwd)) {
         match (user.status) {
-        case {activation_code: _}: {failure: "Check your email to activate your account."}
+        case {activation_code: _, ...}: {failure: "Check your email to activate your account."}
         case {active}:
           UserContext.set(logged_user, {user: ~{username}})
           {success}

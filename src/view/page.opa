@@ -1,5 +1,5 @@
 module Page {
-  private server function page_template(title, content, message) {
+  server function page_template(title, content, message) {
     signed_in = User.get_logged_user()
     dialogs = match (signed_in) {
     case {guest}: Signin.modal_window_html() <+> Signup.modal_window_html()

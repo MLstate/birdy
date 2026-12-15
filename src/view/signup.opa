@@ -47,9 +47,25 @@ module Signup {
     </dialog>
   }
 
-  server function activate_user(code) {
-    message = if (User.activate_account(code)) "Account activated. Sign in to start messaging."
-              else "This activation link is invalid or has already been used."
-    Page.welcome(message)
+  #<Ifstatic:BIRDY_ACTIVATION_MAIL>
+  private client function activate(username, _) {
+    Dom.set_enabled(#activate_account, false)
+    anchor = Client.Anchor.get_anchor()
+    ok = String.length(anchor) == 65 && User.activate_account(username, String.drop_left(1, anchor))
+    Client.Anchor.set_anchor("")
+    message = if (ok) "Account activated. Sign in to start messaging."
+              else "The activation link is invalid, expired or already used."
+    Dom.set_text(#notice, message)
   }
+
+  server function activation_page(username) {
+    content =
+      <section class="welcome">
+        <h1>Birdy</h1>
+        <p>Confirm your email address for @{username}.</p>
+        <button id=#activate_account type="button" onclick={activate(username, _)}>Activate account</button>
+      </section>
+    Page.page_template("Account activation · Birdy", content, "")
+  }
+  #<End>
 }

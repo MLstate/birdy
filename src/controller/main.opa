@@ -2,8 +2,10 @@ module Controller {
 
   server function dispatcher(Uri.relative url) {
     match (url) {
-    case {path: ["activation", activation_code] ...}:
-      Signup.activate_user(activation_code)
+    #<Ifstatic:BIRDY_ACTIVATION_MAIL>
+    case {path: ["activation", username] ...}:
+      Signup.activation_page(username)
+    #<End>
     case {path:["user", user] ...}:
       Page.user_page(user)
     case {path:["topic", topic] ...}:
