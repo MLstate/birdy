@@ -11,185 +11,154 @@ abstract type User.info =
     list(Topic.t) follows_topics
   }
 
-type User.t = { Email.email email, User.name username }
-
+// Only the public name belongs in a message or a signed-in user's context.
+type User.t = {User.name username}
 type User.logged = {guest} or {User.t user}
+type User.target = {string author} or {string topic}
 
 module User {
-
-  @xmlizer(User.t) function user_to_xml(user) {
-    <>{user.username}</>
-  }
-
-  @stringifier(User.t) function user_to_string(user) {
-    user.username
-  }
-
   private UserContext.t(User.logged) logged_user = UserContext.make({guest})
 
   function string get_name(User.t user) {
     user.username
   }
 
-  private function send_registration_email(args) {
-    from = Email.of_string("no-reply@{Data.main_host}")
-    subject = "Birdy says welcome"
-    email =
-      <p>Hello {args.username}!</p>
-      <p>Thank you for registering with Birdy.</p>
-      <p>Activate your account by clicking on
-         <a href="http://{Data.main_host}{Data.main_port}/activation/{args.activation_code}">this link</a>.
-      </p>
-      <p>Happy messaging!</p>
-      <p>--------------</p>
-      <p>The Birdy Team</p>
-    content = {html: email}
-    continuation = function(_) { void }
-    SmtpClient.try_send_async(from, args.email, subject, content, Email.default_options, continuation)
+  private function valid_word(string name) {
+    Option.is_some(Parser.try_parse(parser { case [a-zA-Z0-9_\-]+: void }, name))
   }
 
-  private function User.t mk_view(User.info info) {
-    {username: info.username, email: info.email}
+  private function valid_name(string name) {
+    String.length(name) <= 32 && valid_word(name)
   }
 
-  function option(User.t) with_username(string name) {
-    ?/birdy/users[{username: name}] |> Option.map(mk_view, _)
+  server function option(User.t) with_username(string name) {
+    if (valid_name(name) && Db.exists(!/birdy/users[{username: name}]))
+      some({username: name})
+    else none
   }
 
-  exposed function outcome register(user) {
-    activation_code = Random.string(15)
-    status =
-      #<Ifstatic:NO_ACTIVATION_MAIL>
-      {active}
+  private server function send_registration_email(username, email, code) {
+    mail = {Email.default_options with
+      from: Email.of_string("no-reply@{Data.main_host}"),
+      to: [email],
+      subject: "Welcome to Birdy"
+    }
+    url = "{Data.main_url}/activation/{code}"
+    content =
+      <p>Hello {username}!</p>
+      <p><a href="{url}">Activate your Birdy account</a> to start messaging.</p>
+    SmtpClient.try_send_async(mail, {html: content}, SmtpClient.default_options, function(_) { void })
+  }
+
+  private server function create(username, email, passwd) {
+    #<Ifstatic:BIRDY_ACTIVATION_MAIL>
+    code = Binary.to_hex(Crypto.random(32))
+    status = {activation_code: Crypto.Hash.sha256_hex(code)}
+    #<Else>
+    status = {active}
+    #<End>
+    User.info user = {~email, ~username, ~passwd, ~status, follows_users: [], follows_topics: []}
+    if (Db.insert_if_absent(@/birdy/users[~{username}], user)) {
+      #<Ifstatic:BIRDY_ACTIVATION_MAIL>
+      send_registration_email(username, email, code)
+      {success: "Account created. Check your email for the activation link."}
       #<Else>
-      {~activation_code}
+      {success: "Account created. Sign in to start messaging."}
       #<End>
-    user =
-      { email: user.email,
-        username: user.username,
-        passwd: user.passwd,
-        follows_users: [],
-        follows_topics: [],
-        ~status
-      }
-    x = ?/birdy/users[{username: user.username}]
-    match (x) {
-      case {none}:
-        /birdy/users[{username: user.username}] <- user
-        #<Ifstatic:NO_ACTIVATION_MAIL>
-        void
-        #<Else>
-        send_registration_email({~activation_code, username:user.username, email: user.email})
-        #<End>
-        {success}
-      case {some: _}:
-        {failure: "User with the given name already exists."}
+    } else {failure: "That username is already in use."}
+  }
+
+  exposed server function outcome(string, string) register(string username, string address, string password) {
+    if (not(valid_name(username))) {failure: "Choose a username of 1 to 32 letters, digits, dashes or underscores."}
+    else if (String.length(password) < 8 || String.length(password) > 128)
+      {failure: "Choose a password of 8 to 128 characters."}
+    else if (String.length(address) > 254) {failure: "Enter a valid email address."}
+    else match (Email.address_of_string_opt(address)) {
+      case {none}: {failure: "Enter a valid email address."}
+      case {some: addr}:
+        match (Crypto.Password.hash(password)) {
+        case {none}: {failure: "Registration failed. Please try again."}
+        case {some: encoded}: create(username, {address: addr, name: none}, encoded)
+        }
     }
   }
 
-  exposed function outcome activate_account(activation_code) {
-    user = /birdy/users[status == ~{activation_code}]
-        |> DbSet.iterator
-        |> Iter.to_list
-        |> List.head_opt
-    match (user) {
-    case {none}: {failure}
+  server function bool activate_account(string code) {
+    activation_code = Crypto.Hash.sha256_hex(code)
+    match (/birdy/users[status == ~{activation_code}; limit 1] |> DbSet.iterator |> Iter.to_list) {
+    case [user]:
+      /birdy/users[{username: user.username}]/status <- {active}
+      true
+    default: false
+    }
+  }
+
+  exposed server function outcome(void, string) login(string username, string password) {
+    denied = {failure: "Incorrect username or password."}
+    if (not(valid_name(username)) || String.length(password) > 128) denied
+    else match (?/birdy/users[~{username}]) {
+    case {none}: denied
     case {some: user}:
-      /birdy/users[{username: user.username}] <- {user with status: {active}}
-      {success}
+      if (Crypto.Password.verify(password, user.passwd)) {
+        match (user.status) {
+        case {activation_code: _}: {failure: "Check your email to activate your account."}
+        case {active}:
+          UserContext.set(logged_user, {user: ~{username}})
+          {success}
+        }
+      } else denied
     }
   }
 
-  exposed function outcome(User.t, string) login(username, passwd) {
-    x = ?/birdy/users[~{username}]
-    match (x) {
-    case {none}: {failure: "This user does not exist."}
-    case {some: user}:
-      match (user.status) {
-      case {activation_code: _}:
-        {failure: "You need to activate your account by clicking the link we sent you by email."}
-      case {active}:
-        if (user.passwd == passwd) {
-          user_view = mk_view(user)
-          UserContext.set(logged_user, {user: user_view})
-          {success: user_view}
-        } else
-          {failure: "Incorrect password. Try again."}
-      }
-    }
-  }
-
-  function User.logged get_logged_user() {
+  server function User.logged get_logged_user() {
     UserContext.get(logged_user)
   }
 
-  private function do_if_logged_in(action) {
+  exposed server function logout() {
+    UserContext.remove(logged_user)
+  }
+
+  private server function following(name, User.target target) {
+    match (target) {
+    case ~{author}:
+      List.mem(author, /birdy/users[{username: name}]/follows_users)
+    case ~{topic}:
+      List.mem(Topic.create(topic), /birdy/users[{username: name}]/follows_topics)
+    }
+  }
+
+  server function option(bool) follow_state(User.target target) {
     match (get_logged_user()) {
-    case {guest}: void
-    case {user: me}: action(me)
-    }
-  }
-
-  function follow_user(user) {
-    function mk_follow(me) {
-      /birdy/users[{username: me.username}]/follows_users <+ user.username
-    }
-    do_if_logged_in(mk_follow)
-  }
-
-  function unfollow_user(user) {
-    function mk_unfollow(me) {
-      /birdy/users[username == me.username]/follows_users <-- [user.username]
-    }
-    do_if_logged_in(mk_unfollow)
-  }
-
-  function isFollowing_user(user) {
-    match (get_logged_user()) {
-    case {guest}: {unapplicable}
+    case {guest}: none
     case {user: me}:
-      if (user.username == me.username) {
-        {unapplicable}
-      } else {
-        if (/birdy/users[username == me.username and follows_users[_] == user.username]
-            |> DbSet.iterator |> Iter.is_empty) {
-          {not_following}
-        } else {
-          {following}
+      if (target == {author: me.username}) none
+      else some(following(me.username, target))
+    }
+  }
+
+  exposed server function bool set_following(User.target target, bool desired) {
+    match (get_logged_user()) {
+    case {guest}: false
+    case {user: me}:
+      username = me.username
+      valid = match (target) {
+      case ~{author}: author != username && Option.is_some(with_username(author))
+      case ~{topic}: String.length(topic) < 140 && valid_word(topic)
+      }
+      if (not(valid)) false
+      else if (following(username, target) == desired) true
+      else {
+        match (target) {
+        case ~{author}:
+          if (desired) /birdy/users[~{username}]/follows_users <+ author
+          else /birdy/users[~{username}]/follows_users <-- [author]
+        case ~{topic}:
+          value = Topic.create(topic)
+          if (desired) /birdy/users[~{username}]/follows_topics <+ value
+          else /birdy/users[~{username}]/follows_topics <-- [value]
         }
+        true
       }
     }
   }
-
-  function follow_topic(topic) {
-    function mk_follow(me) {
-      /birdy/users[{username: me.username}]/follows_topics <+ topic
-    }
-    do_if_logged_in(mk_follow)
-  }
-
-  function unfollow_topic(topic) {
-    function mk_unfollow(me) {
-      /birdy/users[username == me.username]/follows_topics <-- [topic]
-    }
-    do_if_logged_in(mk_unfollow)
-  }
-
-  function isFollowing_topic(topic) {
-    match (get_logged_user()) {
-    case {guest}: {unapplicable}
-    case {user: me}:
-      if (/birdy/users[username == me.username and follows_topics[_] == topic]
-          |> DbSet.iterator |> Iter.is_empty) {
-        {not_following}
-      } else {
-        {following}
-      }
-    }
-  }
-
-  function logout() {
-    UserContext.set(logged_user, {guest})
-  }
-
 }
