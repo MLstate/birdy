@@ -1,148 +1,118 @@
-@import url(http://fonts.googleapis.com/css?family=Sanchez);
-/* Variables */
-html {
-  background: url('/resources/img/bg.png') repeat 0 0;
+/* Birdy's original paper texture, with native controls and local fonts. */
+:root {
+  color-scheme: light;
+  --ink: #152d46;
+  --muted: #506478;
+  --blue: #076dcc;
+  --line: #cbd7e4;
+  --error: #ac1648;
+  font: 100%/1.5 system-ui, sans-serif;
+  color: var(--ink);
+  background: #edf5fc image-set(url("../img/bg.png") 1x, url("../img/bg_@2X.png") 2x);
+  background-blend-mode: soft-light;
 }
-body,
-.hero-unit {
-  background: transparent;
+* { box-sizing: border-box }
+body, h1, h2, h3, p { margin: 0 }
+h1, h2, .brand { font-family: Georgia, serif; line-height: 1.15; letter-spacing: -.035em }
+a { color: var(--blue); text-underline-offset: .18em }
+a:hover { text-decoration-thickness: 2px }
+button, input, textarea { font: inherit; color: inherit }
+button, summary { cursor: pointer; font-weight: 600 }
+:focus-visible { outline: .2rem solid #2c78b8; outline-offset: .2rem }
+button {
+  padding: .6rem 1.05rem;
+  border: none;
+  border-radius: .65rem;
+  background: var(--blue);
+  color: white;
 }
-body {
-  padding-top: 40px;
-  font-family: 'Sanchez', sans-serif;
+button:hover:enabled { background: #0559a7 }
+button:disabled { cursor: default; opacity: .52 }
+body > header { background: white; border-bottom: 1px solid var(--line) }
+nav, main { width: min(100% - 2rem, 43rem); margin-inline: auto }
+nav, form header, footer, .user-info, article header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .85rem;
 }
-textarea {
-  width: 100%;
-  min-height: 60px;
-}
-a {
-  color: #1188ff;
-}
-a:hover {
-  color: #006edd;
-}
-.btn-primary {
-  background: #1188ff;
-}
-.btn-primary:hover {
-  background: #006edd;
-}
-.control-group.error > label,
-.control-group.error .help-block,
-.control-group.error .help-inline,
-.control-group.error .checkbox,
-.control-group.error .radio {
-  color: #ff0077;
-}
-.control-group.error input,
-.control-group.error select,
-.control-group.error textarea {
-  color: #ff0077;
-  border-color: #ff0077;
-}
-.alert-danger,
-.alert-error {
-  color: #ff0077;
-  background-color: #ffe5f1;
-  border-color: #ffcce4;
-}
-/* Landing page */
-.hero-unit {
-  min-height: 250px;
-  text-align: center;
-}
-.hero-unit h1 {
-  font-size: 80px;
-  line-height: 120px;
-}
-.hero-unit h2 {
-  margin-bottom: 30px;
-}
-/* Forms */
-.help-inline {
-  font-size: 12px;
-  color: gray;
-  line-height: 16px;
-}
-.form-horizontal .help-inline {
-  display: block;
-  padding-left: 0;
-}
-.form-horizontal input {
-  display: block;
-  width: 325px;
-}
-.btn-large {
-  width: 130px;
-}
-.form-wrap {
-  width: 530px;
-  margin: 0 auto;
-  position: relative;
-}
-/* Notifications */
-#notice {
+nav { min-height: 4.75rem }
+nav button { white-space: nowrap }
+.brand { margin-right: auto; font-weight: bold; font-size: 1.8rem; text-decoration: none }
+details { position: relative; min-width: 0 }
+summary { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-block: .65rem }
+details button {
   position: absolute;
-  left: 0;
   right: 0;
-  top: 38px;
+  top: 100%;
+  box-shadow: 0 .3rem 1.25rem #142c491a;
+  border: 1px solid var(--line);
+  background: white;
+  color: var(--ink);
 }
-#notice .alert {
-  text-align: center;
+details button:hover:enabled, [command="close"]:hover:enabled { background: #e5f2ff }
+main { overflow-wrap: anywhere; padding-block: 1.5rem 4rem }
+#notice:not(:empty), article, .empty {
+  background: white;
+  padding: 1.15rem 1.35rem;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
 }
-#signin_result .alert {
-  padding-left: 35px;
-  text-align: center;
+#notice:not(:empty) { text-align: center; margin-bottom: 1rem; color: #09644c }
+.welcome { text-align: center; padding-block: clamp(3rem, 15vh, 10rem) }
+.welcome h1 { font-size: clamp(4.5rem, 12vw, 7rem); color: var(--blue) }
+.welcome p { margin: 1rem 0 2rem; font-size: clamp(1.1rem, 3vw, 1.35rem) }
+.welcome button { font-size: 1.1rem; min-width: 10rem; padding: .85rem 1.5rem }
+.user-info { margin: 1rem 0 1.5rem }
+.user-info h1 { font-size: clamp(1.7rem, 6vw, 2.25rem) }
+#follow_btn { flex: none }
+article + article { margin-top: .75rem }
+article header { flex-wrap: wrap; gap: .3rem 1rem }
+article p, #preview_content { margin-top: .5rem; white-space: pre-wrap; overflow-wrap: anywhere }
+strong a, .ref-user, .ref-topic { text-decoration: none }
+article a:hover { text-decoration: underline }
+.empty { color: var(--muted); text-align: center }
+dialog {
+  padding: 0;
+  border: none;
+  border-radius: 1.25rem;
+  color: inherit;
+  width: min(27rem, 100% - 2rem);
+  max-height: calc(100dvh - 2rem);
+  box-shadow: 0 1.5rem 5rem #0d244533;
 }
-/* Messages */
-.well {
-  border-color: #aeaeae;
-  padding-bottom: 10px;
+dialog::backdrop { background: #0c25395c }
+form { padding: clamp(1.15rem, 5vw, 1.75rem) }
+form h2 { font-size: 1.9rem }
+[command="close"] {
+  font-size: 1.6rem;
+  line-height: 1;
+  width: 2.75rem;
+  padding: .55rem;
+  background: transparent;
+  color: var(--muted);
 }
-.author-info span {
-  color: gray;
-  font-size: 0.9em;
+label { display: block; margin: 1rem 0 .3rem; font-weight: 600 }
+input, textarea {
+  border: 1px solid #8499af;
+  border-radius: .55rem;
+  padding: .6rem .75rem;
+  width: 100%;
+  background: #fbfdff;
 }
-.user-info h3,
-.user-info #follow_btn {
-  display: inline-block;
-}
-.user-info h3 {
-  margin: 15px 10px 15px 0;
-  line-height: 28px;
-}
-.user-info #follow_btn {
-  margin-top: 15px;
-  vertical-align: top;
-}
-/* Modal */
-.modal-backdrop,
-.modal-backdrop.fade.in {
-  opacity: .2;
-  filter: alpha(opacity=20);
-}
-.modal-body textarea {
-  width: 516px;
-}
-.modal-body #preview_container {
-  background-color: lightgray;
-  margin: 5px -15px -15px;
-  padding: 15px;
-}
-.modal-footer {
-  text-align: center;
-}
-.post-footer {
-  text-align: right;
-}
-.char-wrap {
-  color: gray;
-  margin: 10px 5px 0 0;
-  vertical-align: middle;
-}
-.char-wrap .char-error {
-  color: red;
-}
-.char-wrap .char-warning {
-  color: orange;
+textarea { display: block; resize: vertical }
+small, output { color: var(--muted); font-size: .875rem }
+[role="alert"]:not(:empty) { margin-top: 1rem }
+[role="alert"], .over { color: var(--error) }
+input:user-invalid { border-color: var(--error) }
+form footer { margin-top: 1.35rem }
+footer button { flex: 1 }
+#msgbox { width: min(34rem, 100% - 2rem) }
+#msgbox button { flex: none }
+#msgbox section { margin-top: 1rem; padding: 1rem; border-radius: .55rem; background: #edf5fc }
+#msgbox h3 { font-size: .875rem; color: var(--muted) }
+@media (width < 30rem) {
+  nav { gap: .6rem }
+  nav button { padding-inline: .75rem }
+  .brand { font-size: 1.5rem }
 }
