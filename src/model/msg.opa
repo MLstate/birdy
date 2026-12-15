@@ -34,25 +34,23 @@ module Msg {
     List.filter_map(filter_users, msg)
   }
 
-  function Msg.t create(User.t author, string content) {
-    msg_segs = analyze_content(content)
-    { ~content, ~author,
-      created_at: Date.now(),
-      topic_refs: get_all_topics(msg_segs),
-      user_refs: get_all_users(msg_segs)
-    }
+  max_length = 140
+
+  function bool valid(string content) {
+    String.length(content) <= max_length && not(String.is_empty(String.trim(content)))
   }
 
   function get_author(Msg.t msg) { msg.author }
   function get_created_at(Msg.t msg) { msg.created_at }
 
-  private function list(Msg.segment) analyze_content(string msg) {
+  function list(Msg.segment) analyze_content(string msg) {
     word = parser { case word=([a-zA-Z0-9_\-]+) -> Text.to_string(word) }
     element = parser {
     case "@" user=word: ~{user}
     case "#" topic=word: ~{topic}
        /* careful here, Uri.uri_parser too liberal, as it parses things like
           hey.ho as valid URLs; so we use "http://" prefix to recognize URLs */
+    case &"https://" url=Uri.uri_parser: {link: url}
     case &"http://" url=Uri.uri_parser: {link: url}
     }
     segment_parser = parser {
@@ -71,16 +69,24 @@ module Msg {
     analyze_content(msg.content)
   }
 
-  function int length(Msg.t msg) {
-    String.length(msg.content)
+  exposed server function bool store(string content) {
+    match (User.get_logged_user()) {
+    case {guest}: false
+    case {user: author}:
+      if (not(valid(content))) false
+      else {
+        segments = analyze_content(content)
+        created_at = Date.now()
+        Msg.t msg = {~content, ~author, ~created_at,
+          topic_refs: get_all_topics(segments),
+          user_refs: get_all_users(segments)}
+        Db.insert_if_absent(@/birdy/msgs[~{author, created_at}], msg)
+      }
+    }
   }
 
-  exposed function void store(Msg.t msg) {
-    /birdy/msgs[{author:msg.author, created_at:msg.created_at}] <- msg;
-  }
-
-  function msgs_for_user(User.t user) {
-    userdata = /birdy/users[{username: user.username}]
+  server function msgs_for_user(User.t user) {
+    userdata = /birdy/users[{username: user.username}].{follows_users, follows_topics}
     /birdy/msgs[author.username in userdata.follows_users or
               topic_refs[_] in userdata.follows_topics or
               user_refs[_] == user.username or
@@ -89,7 +95,7 @@ module Msg {
               limit 50]
   }
 
-  function msgs_for_topic(Topic.t topic) {
+  server function msgs_for_topic(Topic.t topic) {
     /birdy/msgs[topic_refs[_] == topic; order -created_at; limit 50]
   }
 
