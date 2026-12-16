@@ -24,9 +24,8 @@ opa build
 bun --no-install app.js --db-file:birdy :memory:
 ```
 
-SQLite starts with an empty database. The application leaves historic
-MongoDB data alone. An import would require a separate migration and a
-password reset for old accounts. Sign-in accepts password hashes only.
+Birdy creates the SQLite database on first use. Start with a fresh file
+when switching from an older password policy.
 
 ## Action permissions
 
@@ -34,16 +33,15 @@ password reset for old accounts. Sign-in accepts password hashes only.
 Only login may read a password hash. Login and activation can read
 account status. The email column is hidden from typed reads. Follow lists
 are public inputs to each user's feed. Registration may insert an account
-once. Activation may set the status
-of an existing account after verification. Posting and following need
+once. Activation may set the status of an existing account after verification. Posting and following need
 a signed-in session. Opa checks the username in the message key on
 insert and permits changes only to the caller’s two follow lists.
-Sign-in can issue a session after password verification. New passwords
-use 15 to 128 Unicode code points after NFC normalization. Both tiers
-check the same rule. Opa gives the server an opaque `Crypto.Password.digest`
-and stores the Argon2id encoding in the existing SQLite text column.
-Earlier Bun rows remain usable. Configure a service-specific password
-blocklist and account recovery before offering registration publicly.
+
+Sign-in can issue a session after password verification. Passwords use
+15 to 128 Unicode code points after NFC normalization. Both tiers check
+the same rule. Opa gives the server an opaque `Crypto.Password.digest`
+and stores the Argon2id encoding in SQLite. Configure a service-specific
+password blocklist and account recovery before offering registration publicly.
 
 ## Run the server on WebAssembly
 

@@ -97,7 +97,7 @@ module User {
 
   exposed server function outcome(void, string) login(string username, string password) {
     denied = {failure: "Incorrect username or password."}
-    if (not(valid_name(username)) || String.length(password) > 512) denied
+    if (not(valid_name(username)) || not(Crypto.Password.acceptable(password))) denied
     else match (?/birdy/users[~{username}].{passwd, status}) {
     case {none}: denied
     case {some: user}:
