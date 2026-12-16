@@ -75,8 +75,10 @@ The command-line flag `--backend=bun` selects the JavaScript build.
 - [The model](src/model/) declares the schema, validates input and uses
   the signed-in identity for posts and follows. Messages store public
   usernames. Only the account row stores an email and a password hash.
-- [The views](src/view/) use native forms and dialogs. The browser previews
-  a message locally. The server parses it again before writing it.
+- [The views](src/view/) use native forms and dialogs. The
+  [composer](src/view/msg.opa) binds its textarea to local Opa `state`.
+  The compiler updates the counter, preview and button in the browser.
+  The server checks and parses the submitted message before writing it.
 - [The controller](src/controller/main.opa) serves pages and local resources.
   [The stylesheet](resources/css/style.css) uses the original background tiles.
 - The account context lives in the server process. Restarting the app
