@@ -98,16 +98,20 @@ module User {
   exposed server function outcome(void, string) login(string username, string password) {
     denied = {failure: "Incorrect username or password."}
     if (not(valid_name(username)) || not(Crypto.Password.acceptable(password))) denied
-    else match (?/birdy/users[~{username}].{passwd, status}) {
-    case {none}: denied
-    case {some: user}:
-      if (Crypto.Password.verify(password, user.passwd)) {
-        match (user.status) {
-        case {activation_code: _, ...}: {failure: "Check your email to activate your account."}
-        case {active}:
+    else {
+      account = ?/birdy/users[~{username}].{passwd, status}
+      digest = match (account) {
+        case {none}: none
+        case {some:user}: some(user.passwd)
+      }
+      if (not(Crypto.Password.verify_optional(password, digest))) denied
+      else match (account) {
+        case {some:{status:{activation_code: _, ...}, ...}}:
+          {failure: "Check your email to activate your account."}
+        case {some:{status:{active}, ...}}:
           if (Auth.Provider.establish(username)) {{success}} else denied
-        }
-      } else denied
+        case {none}: denied
+      }
     }
   }
 

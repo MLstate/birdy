@@ -40,7 +40,9 @@ insert and permits changes only to the caller’s two follow lists.
 Sign-in can issue a session after password verification. Passwords use
 15 to 128 Unicode code points after NFC normalization. Both tiers check
 the same rule. Opa gives the server an opaque `Crypto.Password.digest`
-and stores the Argon2id encoding in SQLite. Configure a service-specific
+and stores the Argon2id encoding in SQLite. The login handler calls
+`Crypto.Password.verify_optional` once for each well-formed submission,
+including when the lookup returns no account. Configure a service-specific
 password blocklist and account recovery before offering registration publicly.
 
 ## Run the server on WebAssembly
