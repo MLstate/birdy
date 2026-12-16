@@ -74,9 +74,11 @@ module User {
     else match (Email.address_of_string_opt(address)) {
       case {none}: {failure: "Enter a valid email address."}
       case {some: addr}:
-        match (Crypto.Password.hash(password)) {
-        case {none}: {failure: "Registration failed. Please try again."}
-        case {some: encoded}: create(username, {address: addr, name: none}, encoded)
+        match (Crypto.Password.enroll(password)) {
+        case {failure:{invalid}}: {failure: "Choose a password of 15 to 128 characters."}
+        case {failure:{blocked}}: {failure: "This password is on the blocklist. Choose a different passphrase."}
+        case {failure:{unavailable}}: {failure: "Registration failed. Please try again."}
+        case {success:encoded}: create(username, {address: addr, name: none}, encoded)
         }
     }
   }

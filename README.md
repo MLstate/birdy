@@ -42,8 +42,16 @@ Sign-in can issue a session after password verification. Passwords use
 the same rule. Opa gives the server an opaque `Crypto.Password.digest`
 and stores the Argon2id encoding in SQLite. The login handler calls
 `Crypto.Password.verify_optional` once for each well-formed submission,
-including when the lookup returns no account. Configure a service-specific
-password blocklist and account recovery before offering registration publicly.
+including when the lookup returns no account.
+
+Production registration requires `OPA_PASSWORD_BLOCKLIST`, the absolute
+path to a private list of common and compromised passwords. Supply one
+lowercase SHA-256 digest per line over the complete NFC-normalized UTF-8
+entry. The service checks new enrollments locally. Mount a nonempty file
+of at most 8 MiB and restart to update it. Set
+`OPA_PASSWORD_BLOCKLIST_SHA256` to pin the file digest. Loopback
+development can omit both settings. Plan account recovery before public
+deployment.
 
 ## Run the server on WebAssembly
 
