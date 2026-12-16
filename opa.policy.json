@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "rpc": {
+    "birdy.model.activate_account": "public",
+    "birdy.model.login": {"access": "public", "session": "issue"},
+    "birdy.model.logout": "signed-in",
+    "birdy.model.register": "public",
+    "birdy.model.set_following": "signed-in",
+    "birdy.model.store": "signed-in"
+  }
+}
