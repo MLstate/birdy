@@ -31,7 +31,10 @@ password reset for old accounts. Sign-in accepts password hashes only.
 ## Action permissions
 
 [`opa.policy.json`](opa.policy.json) makes the public feed read-only.
-Registration may insert an account once. Activation may set the status
+Only login may read a password hash. Login and activation can read
+account status. The email column is hidden from typed reads. Follow lists
+are public inputs to each user's feed. Registration may insert an account
+once. Activation may set the status
 of an existing account after verification. Posting and following need
 a signed-in session. Opa checks the username in the message key on
 insert and permits changes only to the caller’s two follow lists.

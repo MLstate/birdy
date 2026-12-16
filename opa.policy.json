@@ -1,11 +1,22 @@
 {
   "version": 1,
   "http": {"GET /*": "public"},
+  "resources": {
+    "/birdy/users": {
+      "public": ["username", "follows_users", "follows_topics"],
+      "restricted": ["passwd", "status"],
+      "hidden": ["email"]
+    },
+    "/birdy/msgs": {"public": ["author", "content", "created_at", "topic_refs", "user_refs"]}
+  },
   "rpc": {
-    "birdy.model.activate_account": {"access": "public", "writes": {
+    "birdy.model.activate_account": {"access": "public", "reads": {"/birdy/users": ["status"]}, "writes": {
       "/birdy/users": {"operation": "update", "fields": ["status"]}
     }},
-    "birdy.model.login": {"access": "public", "session": "issue"},
+    "birdy.model.login": {
+      "access": "public", "session": "issue",
+      "reads": {"/birdy/users": ["passwd", "status"]}
+    },
     "birdy.model.logout": "signed-in",
     "birdy.model.register": {"access": "public", "writes": {"/birdy/users": "insert"}},
     "birdy.model.set_following": {"access": "signed-in", "writes": {
