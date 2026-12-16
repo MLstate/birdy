@@ -85,8 +85,23 @@ captures its own messages locally.
 
 ```sh
 bun --no-install test/browser.ts _build/install/default birdy birdy-mail birdy-wasm birdy-mail-wasm
-bun --no-install tools/bench/birdy.ts ../birdy/app.js 100000 35
+bun --no-install test/dev.ts _build/install/default
+bun --no-install test/dev.ts _build/install/default --backend=wasm
 ```
+
+To compare the two builds, start in `opalang/` with the same Opa compiler
+on your path for both commands.
+
+```sh
+(cd ../birdy && opa build --backend=bun && opa build --backend=wasm)
+bun --no-install tools/bench/birdy.ts --compare
+```
+
+The benchmark seeds a temporary SQLite database with 100,000 posts. It
+alternates the two builds, verifies the returned posts and reports startup
+time, total application size, latency on seven routes and throughput with
+eight concurrent clients. Use `bun --no-install tools/bench/birdy.ts --help`
+to adjust the workload.
 
 ## Authors and license
 
