@@ -67,9 +67,7 @@ module MsgUI {
     </form>
   }
 
-  private client function mount(_) { #msgbox = composer() }
-
   function modal_window_html() {
-    <dialog id=#msgbox aria-labelledby="compose_title" onready={mount}></dialog>
+    <dialog id=#msgbox aria-labelledby="compose_title" onready={Dom.mount(composer, _)}></dialog>
   }
 }

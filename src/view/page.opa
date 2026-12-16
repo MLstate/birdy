@@ -44,32 +44,41 @@ module Page {
     page_template("Birdy", content, message)
   }
 
-  private function follow_button(target, following) {
-    label = if (following) "Unfollow" else "Follow"
-    <button id=#follow_action type="button" onclick={toggle(target, not(following), _)}>{label}</button>
-  }
+  private client function follow_button(target, initial) {
+    state following = initial
+    state pending = false
+    state problem = ""
 
-  private client function toggle(target, desired, _) {
-    Dom.set_enabled(#follow_action, false)
-    result = Action.check(function() { User.set_following(target, desired) }, "Could not update your follows.")
-    match (result) {
-    case {success}: #follow_btn = follow_button(target, desired)
-    case {failure:message}:
-      Dom.set_enabled(#follow_action, true)
-      Dom.set_text(#notice, message)
+    function toggle(_) {
+      if (not(pending)) {
+        desired = not(following)
+        pending := true
+        problem := ""
+        result = Action.check(function() { User.set_following(target, desired) }, "Could not update your follows.")
+        match (result) {
+        case {success}: following := desired
+        case {failure:message}: problem := message
+        }
+        pending := false
+      }
     }
+    <button type="button" disabled={pending} onclick={toggle}>
+      {if (following) "Unfollow" else "Follow"}
+    </button>
+    <small role="alert">{problem}</small>
   }
 
   private server function msgs_page(msgs, title, target) {
     action = match (User.follow_state(target)) {
     case {none}: <></>
-    case {some: following}: follow_button(target, following)
+    case {some:following}:
+      <div id=#follow_btn onready={Dom.mount(function() { follow_button(target, following) }, _)}/>
     }
     messages = DbSet.iterator(msgs)
     content =
       <header class="user-info">
         <h1>{title}</h1>
-        <div id=#follow_btn>{action}</div>
+        {action}
       </header>
       <div id=#msgs>
         {if (Iter.is_empty(messages)) <p class="empty">No messages yet.</p>
