@@ -28,6 +28,15 @@ SQLite starts with an empty database. The application leaves historic
 MongoDB data alone. An import would require a separate migration and a
 password reset for old accounts. Sign-in accepts password hashes only.
 
+## Action permissions
+
+[`opa.policy.json`](opa.policy.json) makes the public feed read-only.
+Registration may insert an account once. Activation may set the status
+of an existing account after verification. Posting and following need
+a signed-in session. Opa checks the username in the message key on
+insert and permits changes only to the caller’s two follow lists.
+Sign-in can issue a session after password verification.
+
 ## Run the server on WebAssembly
 
 ```sh
