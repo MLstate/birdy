@@ -17,8 +17,6 @@ type User.logged = {guest} or {User.t user}
 type User.target = {string author} or {string topic}
 
 module User {
-  private UserContext.t(User.logged) logged_user = UserContext.make({guest})
-
   function string get_name(User.t user) {
     user.username
   }
@@ -107,19 +105,21 @@ module User {
         match (user.status) {
         case {activation_code: _, ...}: {failure: "Check your email to activate your account."}
         case {active}:
-          UserContext.set(logged_user, {user: ~{username}})
-          {success}
+          if (Auth.Provider.establish(username)) {{success}} else denied
         }
       } else denied
     }
   }
 
   server function User.logged get_logged_user() {
-    UserContext.get(logged_user)
+    match (Auth.current_id()) {
+    case {none}: {guest}
+    case {some: username}: {user: ~{username}}
+    }
   }
 
   exposed server function logout() {
-    UserContext.remove(logged_user)
+    ignore(Auth.logout())
   }
 
   private server function following(name, User.target target) {
