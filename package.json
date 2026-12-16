@@ -3,8 +3,11 @@
   "version": "1.2.0",
   "private": true,
   "scripts": {
-    "build": "opa --conf opa.conf --conf-opa-files --opx-dir _build -o app.js",
-    "build:mail": "BIRDY_ACTIVATION_MAIL=1 opa --conf opa.conf --conf-opa-files --opx-dir _build/mail -o app-mail.js",
-    "start": "bun --no-install app.js"
+    "dev": "opa dev",
+    "build": "opa build",
+    "build:wasm": "opa build --backend=wasm",
+    "build:mail": "BIRDY_ACTIVATION_MAIL=1 opa build --opx-dir _build/mail -o app-mail.js",
+    "start": "bun --no-install app.js",
+    "start:wasm": "bun --no-install app-wasm.js"
   }
 }

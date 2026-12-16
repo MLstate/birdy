@@ -1,5 +1,7 @@
 /_build/
 /app.js
+/app-wasm.js
+/opa-*.wasm
 /app-mail.js
 /node_modules/
 *.sqlite

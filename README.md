@@ -6,27 +6,44 @@ Profiles, posts and feeds are public. This is a teaching example.
 
 ## Run locally
 
-Use [the modern Opa toolchain](https://github.com/MLstate/opalang/tree/clean/rebirth)
-with typed SQLite support and `Db.insert_if_absent`. Put `opa` and
+Use [Opa](https://github.com/MLstate/opalang) 2.0.0-dev with typed SQLite support. Put `opa` and
 [Bun](https://bun.sh/) on your path. In an opam shell, run
 
 ```sh
-bun run build
-bun start
+opa dev
 ```
 
 Open <http://localhost:8080/> in a current browser. The default build needs
-no JavaScript packages, SMTP relay or database service. Rebuild after editing
-the Opa sources or embedded assets. Keep `birdy.sqlite` and its journals
-outside `resources/`. To run with a temporary database, use
+no JavaScript packages, SMTP relay or database service. Saving an Opa source
+or asset triggers a rebuild, Bun hot reload and a refresh of connected pages.
+A reload may sign you out. Keep `birdy.sqlite` and its journals outside
+`resources/`. To build once and use a temporary database, run
 
 ```sh
+opa build
 bun --no-install app.js --db-file:birdy :memory:
 ```
 
 SQLite starts with an empty database. The application leaves historic
 MongoDB data alone. An import would require a separate migration and a
 password reset for old accounts. Sign-in accepts password hashes only.
+
+## Run the server on WebAssembly
+
+```sh
+opa build --backend=wasm
+bun --no-install app-wasm.js
+```
+
+Keep the generated `opa-<hash>.wasm` beside `app-wasm.js`. Use
+`opa build --backend=wasm --bundle birdy.tar.gz` to package both files.
+Birdy's controller, model and server-side view functions run in Wasm.
+Bun hosts the runtime, SQLite and networking. The browser still runs
+JavaScript. Both builds use the same schema and database location.
+
+Use `opa dev --backend=wasm` for hot reload. To make Wasm the project
+default, add `backend = wasm` above the first package in `opa.conf`.
+The command-line flag `--backend=bun` selects the JavaScript build.
 
 ## Read the code
 
@@ -67,7 +84,7 @@ run these from `opalang/`. The tests use disposable databases. The mail test
 captures its own messages locally.
 
 ```sh
-bun --no-install test/browser.ts _build/install/default birdy birdy-mail
+bun --no-install test/browser.ts _build/install/default birdy birdy-mail birdy-wasm birdy-mail-wasm
 bun --no-install tools/bench/birdy.ts ../birdy/app.js 100000 35
 ```
 
