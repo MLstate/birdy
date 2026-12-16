@@ -22,7 +22,7 @@ module Signin {
         <input id=#signin_username name="username" autocomplete="username" required="required" maxlength="32"/>
         <label for="signin_password">Password</label>
         <input id=#signin_password type="password" name="password" autocomplete="current-password"
-               required="required" maxlength="128"/>
+               required="required" maxlength="512"/>
         <p id=#signin_error role="alert"></p>
         <footer><button id=#login type="submit">Sign in</button></footer>
       </form>

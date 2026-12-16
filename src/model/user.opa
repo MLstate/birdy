@@ -5,7 +5,7 @@ abstract type User.status = {active} or {string activation_code, Date.date expir
 abstract type User.info =
   { Email.email email,
     string username,
-    string passwd,
+    Crypto.Password.digest passwd,
     User.status status,
     list(User.name) follows_users,
     list(Topic.t) follows_topics
@@ -68,8 +68,8 @@ module User {
 
   exposed server function outcome(string, string) register(string username, string address, string password) {
     if (not(valid_name(username))) {failure: "Choose a username of 1 to 32 letters, digits, dashes or underscores."}
-    else if (String.length(password) < 8 || String.length(password) > 128)
-      {failure: "Choose a password of 8 to 128 characters."}
+    else if (not(Crypto.Password.acceptable(password)))
+      {failure: "Choose a password of 15 to 128 characters."}
     else if (String.length(address) > 254) {failure: "Enter a valid email address."}
     else match (Email.address_of_string_opt(address)) {
       case {none}: {failure: "Enter a valid email address."}
@@ -97,7 +97,7 @@ module User {
 
   exposed server function outcome(void, string) login(string username, string password) {
     denied = {failure: "Incorrect username or password."}
-    if (not(valid_name(username)) || String.length(password) > 128) denied
+    if (not(valid_name(username)) || String.length(password) > 512) denied
     else match (?/birdy/users[~{username}].{passwd, status}) {
     case {none}: denied
     case {some: user}:

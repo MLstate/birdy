@@ -38,7 +38,12 @@ once. Activation may set the status
 of an existing account after verification. Posting and following need
 a signed-in session. Opa checks the username in the message key on
 insert and permits changes only to the caller’s two follow lists.
-Sign-in can issue a session after password verification.
+Sign-in can issue a session after password verification. New passwords
+use 15 to 128 Unicode code points after NFC normalization. Both tiers
+check the same rule. Opa gives the server an opaque `Crypto.Password.digest`
+and stores the Argon2id encoding in the existing SQLite text column.
+Earlier Bun rows remain usable. Configure a service-specific password
+blocklist and account recovery before offering registration publicly.
 
 ## Run the server on WebAssembly
 
