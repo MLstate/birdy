@@ -18,7 +18,9 @@
       "reads": {"/birdy/users": ["passwd", "status"]}
     },
     "birdy.model.logout": "signed-in",
-    "birdy.model.register": {"access": "public", "writes": {"/birdy/users": "insert"}},
+    "birdy.model.register": {
+      "access": "public", "mail": {"host": "127.0.0.1", "port": 25},
+      "writes": {"/birdy/users": "insert"}},
     "birdy.model.set_following": {"access": "signed-in", "writes": {
       "/birdy/users": {"operation": "update", "fields": ["follows_users", "follows_topics"], "ownerKey": "username"}
     }},

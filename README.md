@@ -77,7 +77,10 @@ The command-line flag `--backend=bun` selects the JavaScript build.
 New accounts are active immediately in the default build. To require
 confirmation, configure the sender domain and public URL in
 [src/model/data.opa](src/model/data.opa). The example uses a local SMTP
-relay on port 25. Install the optional transport in the application directory
+relay on port 25. Only the registration action has a mail grant in
+[opa.policy.json](opa.policy.json). The compiler drops that grant when
+building without activation. Set the relay there and keep the default
+Opa SMTP options. Install the optional transport in the application directory
 and build a separate executable.
 
 ```sh
