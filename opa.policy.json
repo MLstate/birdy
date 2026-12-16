@@ -1,5 +1,6 @@
 {
   "version": 1,
+  "http": {"GET /*": "public"},
   "rpc": {
     "birdy.model.activate_account": "public",
     "birdy.model.login": {"access": "public", "session": "issue"},
