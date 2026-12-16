@@ -1,3 +1,21 @@
+module Action {
+  // Leave application outcomes intact. A lost reply can follow a commit.
+  client function call(work) {
+    match (PageClient.attempt(work)) {
+    case {success:result}: result
+    case {failure:{status:401}}: {failure:"Sign in again to continue."}
+    case {failure:{status:403}}: {failure:"This action is unavailable."}
+    case {failure:{status:413}}: {failure:"The request is too large."}
+    case {failure:{status:429}}: {failure:"Please wait a minute and try again."}
+    case {failure:_}: {failure:"Could not confirm the result. Reload before trying again."}
+    }
+  }
+
+  client function check(work, denied) {
+    call(function() { if (work()) {{success}} else {failure:denied} })
+  }
+}
+
 module Page {
   server function page_template(title, content, message) {
     signed_in = User.get_logged_user()
@@ -33,11 +51,12 @@ module Page {
 
   private client function toggle(target, desired, _) {
     Dom.set_enabled(#follow_action, false)
-    if (User.set_following(target, desired)) {
-      #follow_btn = follow_button(target, desired)
-    } else {
+    result = Action.check(function() { User.set_following(target, desired) }, "Could not update your follows.")
+    match (result) {
+    case {success}: #follow_btn = follow_button(target, desired)
+    case {failure:message}:
       Dom.set_enabled(#follow_action, true)
-      Dom.set_text(#notice, "Could not update your follows. Please sign in again.")
+      Dom.set_text(#notice, message)
     }
   }
 

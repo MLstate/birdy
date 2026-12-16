@@ -1,7 +1,9 @@
 module Topbar {
   private client function logout(_) {
-    User.logout()
-    Client.goto("/")
+    match (Action.check(User.logout, "Could not end this session.")) {
+    case {success}: Client.goto("/")
+    case {failure:message}: Dom.set_text(#notice, message)
+    }
   }
 
   function html(signed_in) {

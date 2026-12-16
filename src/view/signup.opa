@@ -9,7 +9,7 @@ module Signup {
     } else {
       Dom.set_enabled(#create_account, false)
       Dom.set_text(#signup_error, "")
-      result = User.register(username, Dom.get_value(#signup_email), password)
+      result = Action.call(function() { User.register(username, Dom.get_value(#signup_email), password) })
       Dom.set_enabled(#create_account, true)
       match (result) {
       case {failure: msg}: Dom.set_text(#signup_error, msg)
@@ -53,10 +53,14 @@ module Signup {
   private client function activate(username, _) {
     Dom.set_enabled(#activate_account, false)
     anchor = Client.Anchor.get_anchor()
-    ok = String.length(anchor) == 65 && User.activate_account(username, String.drop_left(1, anchor))
+    result = Action.check(function() {
+      String.length(anchor) == 65 && User.activate_account(username, String.drop_left(1, anchor))
+    }, "The activation link is invalid, expired or already used.")
     Client.Anchor.set_anchor("")
-    message = if (ok) "Account activated. Sign in to start messaging."
-              else "The activation link is invalid, expired or already used."
+    message = match (result) {
+    case {success}: "Account activated. Sign in to start messaging."
+    case {failure:msg}: msg
+    }
     Dom.set_text(#notice, message)
   }
 

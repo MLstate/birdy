@@ -119,7 +119,7 @@ module User {
   }
 
   exposed server function logout() {
-    ignore(Auth.logout())
+    Auth.logout()
   }
 
   private server function following(name, User.target target) {

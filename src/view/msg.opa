@@ -37,11 +37,13 @@ module MsgUI {
     content = Dom.get_value(#input_box)
     if (Msg.valid(content)) {
       Dom.set_enabled(#submit_btn, false)
-      if (Msg.store(content)) {
+      result = Action.check(function() { Msg.store(content) }, "Could not post. Check that you are signed in.")
+      match (result) {
+      case {success}:
         Dom.close_dialog(#msgbox)
         Client.reload()
-      } else {
-        Dom.set_text(#post_error, "Could not post. Check that you are signed in and try again.")
+      case {failure:message}:
+        Dom.set_text(#post_error, message)
         Dom.set_enabled(#submit_btn, true)
       }
     }

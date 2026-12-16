@@ -2,7 +2,7 @@ module Signin {
   private client function submit(_) {
     Dom.set_enabled(#login, false)
     Dom.set_text(#signin_error, "")
-    result = User.login(Dom.get_value(#signin_username), Dom.get_value(#signin_password))
+    result = Action.call(function() { User.login(Dom.get_value(#signin_username), Dom.get_value(#signin_password)) })
     Dom.clear_value(#signin_password)
     Dom.set_enabled(#login, true)
     match (result) {
